@@ -19,3 +19,9 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/trips',json={'destination':'Paris','days':True,'budget':100}).status_code,400)
     def test_non_object(self):
         self.assertEqual(self.client.post('/api/trips',json=[1]).status_code,400)
+
+    def test_delete(self):
+        trip=self.client.post('/api/trips',json={'destination':'Rome','days':3,'budget':300}).json
+        self.assertEqual(self.client.delete('/api/trips/'+str(trip['id'])).status_code,204)
+        self.assertEqual(self.client.get('/api/trips').json,[])
+        self.assertEqual(self.client.delete('/api/trips/'+str(trip['id'])).status_code,404)
