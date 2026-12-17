@@ -1,5 +1,6 @@
 from flask import Flask, request, jsonify, render_template_string
-import sqlite3, os
+import sqlite3, os, math
+from contextlib import closing
 app=Flask(__name__)
 app.config['DB']=os.environ.get('TRAVEL_DB','trips.db')
 def db():
@@ -9,15 +10,17 @@ def db():
     return c
 @app.get('/api/trips')
 def trips():
-    with db() as c: return jsonify([dict(r) for r in c.execute('SELECT * FROM trips ORDER BY id DESC')])
+    with closing(db()) as c, c: return jsonify([dict(r) for r in c.execute('SELECT * FROM trips ORDER BY id DESC')])
 @app.post('/api/trips')
 def add():
     d=request.get_json(silent=True) or {}
     try:
-        name=d['destination'].strip(); days=int(d['days']); budget=float(d['budget'])
+        if not isinstance(d,dict): raise ValueError()
+        name=d['destination'].strip(); raw_days=d['days']; days=int(raw_days); budget=float(d['budget'])
+        if isinstance(raw_days,bool) or float(raw_days)!=days or isinstance(d['budget'],bool) or not math.isfinite(budget): raise ValueError()
         if not name or len(name)>120 or not 1<=days<=365 or not 0<=budget<=1000000: raise ValueError()
     except (KeyError,ValueError,TypeError,AttributeError,OverflowError): return {'error':'Invalid trip details'},400
-    with db() as c:
+    with closing(db()) as c, c:
         cur=c.execute('INSERT INTO trips(destination,days,budget) VALUES(?,?,?)',(name,days,budget))
         return {'id':cur.lastrowid},201
 @app.get('/')
