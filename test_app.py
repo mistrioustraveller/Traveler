@@ -12,3 +12,10 @@ class Tests(unittest.TestCase):
     def test_invalid(self):
         self.assertEqual(self.client.post('/api/trips',json={'destination':'','days':0,'budget':-1}).status_code,400)
     def test_home(self): self.assertEqual(self.client.get('/').status_code,200)
+
+    def test_fractional_days(self):
+        self.assertEqual(self.client.post('/api/trips',json={'destination':'Paris','days':2.5,'budget':100}).status_code,400)
+    def test_boolean_days(self):
+        self.assertEqual(self.client.post('/api/trips',json={'destination':'Paris','days':True,'budget':100}).status_code,400)
+    def test_non_object(self):
+        self.assertEqual(self.client.post('/api/trips',json=[1]).status_code,400)
