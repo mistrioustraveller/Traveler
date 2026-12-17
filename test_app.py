@@ -1,0 +1,14 @@
+import unittest,tempfile,os
+from app import app
+class Tests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        app.config['DB']=os.path.join(self.tmp.name,'test.db')
+        self.client=app.test_client()
+    def tearDown(self): self.tmp.cleanup()
+    def test_trip(self):
+        self.assertEqual(self.client.post('/api/trips',json={'destination':'Paris','days':5,'budget':1000}).status_code,201)
+        self.assertEqual(self.client.get('/api/trips').json[0]['destination'],'Paris')
+    def test_invalid(self):
+        self.assertEqual(self.client.post('/api/trips',json={'destination':'','days':0,'budget':-1}).status_code,400)
+    def test_home(self): self.assertEqual(self.client.get('/').status_code,200)
