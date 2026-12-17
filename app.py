@@ -1,0 +1,26 @@
+from flask import Flask, request, jsonify, render_template_string
+import sqlite3, os
+app=Flask(__name__)
+app.config['DB']=os.environ.get('TRAVEL_DB','trips.db')
+def db():
+    c=sqlite3.connect(app.config['DB'])
+    c.row_factory=sqlite3.Row
+    c.execute('CREATE TABLE IF NOT EXISTS trips(id INTEGER PRIMARY KEY, destination TEXT NOT NULL, days INTEGER NOT NULL, budget REAL NOT NULL)')
+    return c
+@app.get('/api/trips')
+def trips():
+    with db() as c: return jsonify([dict(r) for r in c.execute('SELECT * FROM trips ORDER BY id DESC')])
+@app.post('/api/trips')
+def add():
+    d=request.get_json(silent=True) or {}
+    try:
+        name=d['destination'].strip(); days=int(d['days']); budget=float(d['budget'])
+        if not name or len(name)>120 or not 1<=days<=365 or not 0<=budget<=1000000: raise ValueError()
+    except (KeyError,ValueError,TypeError,AttributeError,OverflowError): return {'error':'Invalid trip details'},400
+    with db() as c:
+        cur=c.execute('INSERT INTO trips(destination,days,budget) VALUES(?,?,?)',(name,days,budget))
+        return {'id':cur.lastrowid},201
+@app.get('/')
+def home():
+    return render_template_string("""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Traveler</title><style>body{font:16px system-ui;background:#eef5f5;color:#173d42;margin:0}header{padding:24px;background:#173d42;color:white}main{max-width:800px;margin:auto;padding:24px}form,article{background:white;padding:20px;border-radius:12px;margin:12px 0}label{display:block;margin:10px 0}input,button{font:inherit;padding:10px;box-sizing:border-box;width:100%}button{background:#176b65;color:white;border:0;border-radius:8px}article{border:1px solid #d4e4e4}</style><header>TRAVELER / Trip planner</header><main><h1>Plan your next journey</h1><p>Local demonstration. Do not enter sensitive information.</p><form id="f"><label>Destination<input name="destination" required maxlength="120"></label><label>Days<input name="days" type="number" min="1" max="365" required></label><label>Budget (USD)<input name="budget" type="number" min="0" max="1000000" step=".01" required></label><button>Save trip</button></form><p id="status" role="status"></p><section id="list"></section></main><script>const f=document.querySelector('#f'),list=document.querySelector('#list'),status=document.querySelector('#status');async function load(){const r=await fetch('/api/trips');if(!r.ok)throw Error();list.replaceChildren();for(const t of await r.json()){const a=document.createElement('article');a.textContent=t.destination+' · '+t.days+' days · $'+t.budget.toFixed(2)+' · $'+(t.budget/t.days).toFixed(2)+'/day';list.append(a)}}f.onsubmit=async e=>{e.preventDefault();try{const r=await fetch('/api/trips',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))});if(!r.ok)throw Error();f.reset();status.textContent='Trip saved';await load()}catch{status.textContent='Unable to save or refresh trip'}};load().catch(()=>status.textContent='Unable to load trips')</script></html>""")
+if __name__=='__main__': app.run()
